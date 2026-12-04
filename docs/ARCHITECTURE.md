@@ -385,7 +385,10 @@ or `always` (machine details → *Power…*, `gangli power NODE --keep-awake plu
 `Req::Power`; kept as `keep_awake` in `[node]` of `gangli.node`, so it holds again after a restart). It is a
 temporary request to the OS, held by the running node: **no setting of the machine is changed**, the request
 ends when it is set back to `off` or gangli stops, and everything is as the user left it. The screen still
-turns off. Windows: `SetThreadExecutionState(ES_SYSTEM_REQUIRED)` (shown by `powercfg /requests`); macOS:
+turns off. Windows: `SetThreadExecutionState(ES_SYSTEM_REQUIRED)` (shown by `powercfg /requests`), plus
+the idle timer reset every 30 s while it is held, because after a resume from sleep Windows may stop counting
+the continuous request though it still lists it (an ASUS laptop slept on "System Idle" every 15 minutes after
+its first resume); macOS:
 an IOKit assertion PreventUserIdleSystemSleep (`pmset -g assertions`); Linux: a logind `sleep:idle`
 inhibitor over D-Bus (`systemd-inhibit --list`). The machine's own sleep / hibernation / screen timeouts are
 shown, read only (Windows power API, macOS `pmset -g custom`).

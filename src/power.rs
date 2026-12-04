@@ -202,12 +202,23 @@ mod imp {
     static WANT: AtomicBool = AtomicBool::new(false);
     static THREAD: OnceLock<()> = OnceLock::new();
 
+    /// How often the idle timer is reset while the request is held.
+    const REFRESH: Duration = Duration::from_secs(30);
+
     /// The execution state belongs to a thread: one thread of its own sets it and keeps it as wanted.
+    ///
+    /// The continuous request alone is not enough: after a resume from sleep (S3 or hibernation) Windows may stop
+    /// counting it (`powercfg /requests` still lists it, the system execution state reads 0) and the machine goes
+    /// back to sleep when idle (seen on an ASUS laptop: "System Idle" every 15 minutes after the first resume). So
+    /// while it is wanted the thread also resets the idle timer every 30 s, which works whatever the kernel
+    /// lost; shorter than any sleep timeout Windows offers (1 minute) and than the 2 minutes after an unattended
+    /// wake. A local call, no traffic.
     pub async fn hold(want: bool) -> Result<()> {
         WANT.store(want, Ordering::SeqCst);
         THREAD.get_or_init(|| {
             std::thread::spawn(|| {
                 let mut was = false;
+                let mut last = std::time::Instant::now();
                 loop {
                     let want = WANT.load(Ordering::SeqCst);
                     if want != was {
@@ -217,6 +228,10 @@ mod imp {
                             nudge();
                         }
                         was = want;
+                        last = std::time::Instant::now();
+                    } else if want && last.elapsed() >= REFRESH {
+                        nudge();
+                        last = std::time::Instant::now();
                     }
                     std::thread::sleep(Duration::from_millis(500));
                 }
