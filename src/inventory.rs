@@ -235,8 +235,11 @@ pub fn collect() -> Inventory {
             .unwrap_or_else(|_| "node".into());
     }
 
-    if let Ok(mut sys) = System::new_all() {
-        sys.refresh_all();
+    // Memory and CPUs only: no walk of every process (slow, and on Android it reaches syscalls the app
+    // sandbox forbids).
+    if let Ok(mut sys) = System::new() {
+        sys.refresh_memory();
+        sys.refresh_cpu_list(sysinfo::CpuRefreshKind::everything());
         inv.mem_total = sys.total_memory();
         inv.mem_avail = sys.available_memory();
         inv.cpus = sys.cpus().len();
