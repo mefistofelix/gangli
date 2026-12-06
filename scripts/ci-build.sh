@@ -56,7 +56,7 @@ android)
   # runner's NDK, in an APK put together without Gradle (aapt2, javac, d8, zipalign, apksigner of the SDK).
   SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"; NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
   BT="$(ls -d "$SDK"/build-tools/[0-9]* | sort -V | tail -1)"
-  PLAT="$(ls -d "$SDK"/platforms/android-[0-9]* | sort -V | tail -1)"
+  PLAT="$(ls -d "$SDK"/platforms/android-[0-9]* | grep -E "/android-[0-9.]+$" | sort -V | tail -1)"  # stable ones, no betas
   TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
   API=26
   echo "sdk $BT $PLAT, ndk $NDK"
@@ -93,7 +93,7 @@ android)
       -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=gangli test key" > /dev/null
     echo "warning: signed with the test key of the runner cache (no ANDROID_KEYSTORE secret)"
   fi
-  "$BT/apksigner" sign --ks "$KS" --ks-pass env:KS_PASS --out "$OUT/gangli-android.apk" "$W/aligned.apk"
+  "$BT/apksigner" sign --v4-signing-enabled false --ks "$KS" --ks-pass env:KS_PASS --out "$OUT/gangli-android.apk" "$W/aligned.apk"
   "$BT/apksigner" verify --print-certs "$OUT/gangli-android.apk" | grep -i 'SHA-256' || true
   ;;
 *) echo "usage: ci-build.sh linux | windows | macos | android"; exit 2;;
