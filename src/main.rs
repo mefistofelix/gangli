@@ -1,6 +1,9 @@
 //! gangli — one binary, two roles: the **node** (a managed machine; run by hand or installed as a system
 //! service) and the **console** (the owner's side; never a service). See docs/ARCHITECTURE.md.
 
+// On Android the binary is the node of the gangli app (android/): the window's code is left unused there.
+#![cfg_attr(target_os = "android", allow(dead_code, unused_imports))]
+
 mod cert;
 mod code;
 mod console;
@@ -481,6 +484,9 @@ fn main() {
             Ok(())
         }
         Some(Command::Node { code }) => node_cmd::run(code),
+        Some(Command::Install { .. }) if cfg!(target_os = "android") => {
+            Err(anyhow::anyhow!("on Android the gangli app runs the node (its own service): nothing to install"))
+        }
         Some(Command::Install { code, user, password }) => {
             match code.as_deref().map(code::decode) {
                 Some(Err(e)) => Err(e),

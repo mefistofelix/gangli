@@ -1765,9 +1765,19 @@ impl App {
                     ui.add_space(6.0);
                     ui.label(RichText::new("Public code: for the machines to manage").strong());
                     ui.add(egui::Label::new(RichText::new(public.as_str()).monospace()).wrap());
-                    if ui.button("Copy").clicked() {
-                        self.copy = Some(public.clone());
-                    }
+                    ui.horizontal(|ui| {
+                        if ui.button("Copy").clicked() {
+                            self.copy = Some(public.clone());
+                        }
+                        if ui
+                            .button("Copy the Android link")
+                            .on_hover_text("For a phone or a TV with the gangli app: send it (WhatsApp, a mail); tapped there, the app joins this network")
+                            .clicked()
+                        {
+                            self.copy = Some(crate::pair::join_url(public, network));
+                            self.toast("Android link copied", false);
+                        }
+                    });
                     ui.add_space(10.0);
                     ui.label(RichText::new("Private code: makes a console an owner of the network").strong().color(AMBER));
                     ui.label(RichText::new("Keep it safe and never put it on a managed machine. It cannot be revoked.").weak());

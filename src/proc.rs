@@ -201,7 +201,8 @@ mod imp {
     }
 
     fn base_command(acc: &Option<Account>, spec: &Spec) -> Command {
-        let shell = acc.as_ref().map(|a| a.shell.clone()).or_else(|| std::env::var("SHELL").ok()).unwrap_or_else(|| "/bin/sh".into());
+        let sh = if cfg!(target_os = "android") { "/system/bin/sh" } else { "/bin/sh" };
+        let shell = acc.as_ref().map(|a| a.shell.clone()).or_else(|| std::env::var("SHELL").ok()).unwrap_or_else(|| sh.into());
         let sftp = spec.command.as_deref() == Some(crate::sftp::COMMAND);
         let mut cmd = if sftp {
             let mut c = Command::new(std::env::current_exe().unwrap_or_else(|_| "gangli".into()));

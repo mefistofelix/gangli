@@ -39,7 +39,8 @@ when a decision changes.
   the executable, plus `gangli.log` (`paths.rs`); never a system or user folder, never `%APPDATA%`,
   `~/.config`, `/var/lib`, no lock, port or temp files next to them either. Only the OS service registration is
   written elsewhere, by `install`, and the login item (`Run` key, XDG autostart, LaunchAgent) when the user
-  turns "start at login" on in the GUI.
+  turns "start at login" on in the GUI. On Android the files go in the app's private folder (the APK's
+  library folder is read-only).
 - **Secrets** (node keys, console keys, network keys, API tokens) live in files readable
   only by their owner (root / SYSTEM / the user) and are never printed, logged or committed.
 - **No consent UI on managed machines** (owner's decision), but nothing hidden either: normal service name,
@@ -85,7 +86,10 @@ src/service/          system service per OS (SCM, launchd, systemd)
 src/gui/              the window: app.rs (egui pages, same everywhere), client.rs (in-process console or the
                       open one), native.rs (eframe + tray-icon: Windows, macOS), x11.rs + raster.rs + sni.rs
                       (Linux: X11 protocol, CPU renderer, D-Bus tray), term.rs (integrated terminal), autostart.rs (login item), icon.rs, png.rs
-web/index.html        the gangli wallet (GitHub Pages): public network codes on the phone, sends one to a machine
+web/index.html        the gangli wallet (GitHub Pages): public network codes on the phone, sends one to a machine;
+                      Android join links (#join=…) hand the code to the gangli app
+android/              the Android app (node only): manifest, vector icons, Java (Main, NodeService, Boot, Node);
+                      runs the gangli binary shipped as lib/<abi>/libgangli.so; built by scripts/ci-build.sh android
 docs/ARCHITECTURE.md  design and decisions
 docs/API.md           the local API for programs and AI agents
 docs/RELAY.md         own iroh relay options for later (free VM, Cloudflare Tunnel, Workers)
@@ -116,14 +120,14 @@ bash scripts/ci.sh --release      # and, if everything passed, publish the relea
 
 (or Actions → build → Run workflow on GitHub.)
 
-- Three jobs in parallel: `ubuntu-latest` (linux x86_64 + aarch64, static musl via cargo-zigbuild),
+- Four jobs in parallel: `ubuntu-latest` (linux x86_64 + aarch64, static musl via cargo-zigbuild),
   `windows-latest` (x86_64 msvc, static CRT), `macos-latest` (universal, ad-hoc signed: Apple Silicon runs
-  nothing without a signature). Toolchains (zig, cargo-zigbuild), the cargo registry and the target dir are
+  nothing without a signature), `ubuntu-latest` again for Android (the APK; no tests on it). Toolchains (zig, cargo-zigbuild), the cargo registry and the target dir are
   cached in `~/.gangli-ci` per OS.
 - Runner minutes, macOS above all: batch changes, run rarely, keep the end-to-end test short.
 - The release `build-N` (N = newest + 1, also the version `0.0.N` baked into the binary through
   `GANGLI_BUILD`) gets `gangli-linux-x86_64`, `gangli-linux-aarch64`, `gangli-windows-x86_64.exe`,
-  `gangli-macos-universal` and `SHA256SUMS`, and points at the commit that was built. A failed test means no
+  `gangli-macos-universal`, `gangli-android.apk` and `SHA256SUMS`, and points at the commit that was built. A failed test means no
   release.
 - The repository is public: nothing secret in it, ever (codes, keys, tokens, passwords of real machines).
 

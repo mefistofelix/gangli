@@ -105,6 +105,7 @@ pub fn default_size(sw: f32, sh: f32) -> (f32, f32) {
 }
 
 /// `gangli gui` (and `gangli` from a desktop). `hidden`: start in the tray (at login).
+#[cfg(not(target_os = "android"))]
 pub fn run(hidden: bool) -> Result<()> {
     // A gangli window already open on this computer (from any folder): bring it up and leave.
     #[cfg(windows)]
@@ -123,6 +124,12 @@ pub fn run(hidden: bool) -> Result<()> {
     return native::run(client, hidden);
     #[cfg(target_os = "linux")]
     return x11::run(client, hidden);
+}
+
+/// Android has no window of ours: the gangli app (android/) runs the node.
+#[cfg(target_os = "android")]
+pub fn run(_hidden: bool) -> Result<()> {
+    anyhow::bail!("no window on Android: the gangli app runs the node")
 }
 
 /// Double-clicked on Windows: the console window made for us has nothing to show.

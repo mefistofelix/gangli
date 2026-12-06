@@ -459,6 +459,32 @@ Names: the admitting console names nodes (slug of the hostname and, when someone
     (WebCrypto: Ed25519, AES-GCM, SHA-256), and its Content-Security-Policy lets it talk only to the two pkarr
     relays. Fixed test vectors are shared by `pair.rs` and the wallet (`#selftest`).
   - `GANGLI_WALLET_URL` points the QR codes at another copy of the page (tests: a local server).
+- **Android: the gangli app** (`android/`, `gangli-android.apk`) **[decided 2026-12-06]**, a node only
+  (mainly: a hop into the LAN the phone or TV is on, section 8). The node is the gangli binary itself, built
+  for `aarch64-linux-android` and `armv7-linux-androideabi` (Fire TVs run 32-bit) and shipped in the APK as
+  `lib/<abi>/libgangli.so`, which the app runs as a process (`gangli node`, `--json status | join | leave`)
+  with `GANGLI_DATA_DIR` set to the app's private folder: `gangli.node` and `gangli.log` live there (only the
+  app can read them), not next to the binary (the APK's library folder is read-only). A few lines of Java,
+  no library, no Gradle (`scripts/ci-build.sh android`: aapt2, javac, d8, apksigner):
+  - a **foreground service** (`specialUse`) runs the node while the device is in a network and restarts it
+    if it stops; its **persistent notification** is what Android asks for to keep it running in the
+    background, and also says the device is managed (the Android form of "nothing hidden"). It starts at boot
+    and after an update of the app. Permissions: network, foreground service, notification, boot, and the
+    one-time request to run without battery restrictions (asked in the app, never required).
+  - joining: the console's *Codes → Copy the Android link* (`gangli network codes` prints it too) gives
+    `https://mefistofelix.github.io/gangli/#join=<public code>&name=…`, sent by the owner (WhatsApp, a mail).
+    Tapped on the device, the wallet page opens (the code stays in the fragment: no server sees it) and its
+    *Open in gangli* hands it to the app (`intent://join?code=…`, package `com.mefistofelix.gangli`); the
+    app asks "Join …?" and runs `gangli join`. The app can also open the link directly when the user lets it
+    (Android 12+: *Open by default → supported links*; the app shows the button). A custom scheme alone was
+    set aside: WhatsApp does not make `gangli://` links tappable. Pasting the link or the code in the app
+    works too.
+  - no root: commands and terminals run as the app (`/system/bin/sh`); the neighbour table is closed to apps
+    (the quick scan works); keep awake does not apply; the app is installed by hand (the owner sends the APK)
+    and **updated with a new APK** (Android asks to confirm each install; a console's `update` says so).
+  - signing: Android accepts an update only with the same key; the release key is the repository secret
+    `ANDROID_KEYSTORE` (base64 PKCS12) + `ANDROID_KEYSTORE_PASSWORD`; without it the build signs with a test
+    key kept in the runner cache.
 
 ## 11. Updates (`update.rs`)
 
@@ -612,7 +638,8 @@ Names: the admitting console names nodes (slug of the hostname and, when someone
 
 - Rust stable. Targets: `x86_64-pc-windows-msvc` (static CRT), `x86_64` and `aarch64-unknown-linux-musl`
   **fully static** (cargo-zigbuild; no glibc or any other library needed) **[decided]**, macOS universal
-  (ad-hoc signed). Single file per OS. No `libc` crate either: root detection reads `/proc/self/status`
+  (ad-hoc signed), and the Android app (`aarch64-linux-android` + `armv7-linux-androideabi` with the
+  runner's NDK, in an APK; section 10). Single file per OS. No `libc` crate either: root detection reads `/proc/self/status`
   (Linux) or a fresh file's owner (macOS), signals go through tokio.
 - **Linux GUI in a static binary** (phase 6): a static binary cannot `dlopen` the system's X11 / Wayland / GL
   libraries, so the GUI speaks the protocols itself: X11 through `x11rb`'s pure-Rust connection (also

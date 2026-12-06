@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The gangli icon (as web/index.html): three linked machines on a teal rounded square. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="64" android:viewportHeight="64">
+    <path android:fillColor="#14897f"
+        android:pathData="M16,2h32a14,14 0,0 1,14 14v32a14,14 0,0 1,-14 14h-32a14,14 0,0 1,-14 -14v-32a14,14 0,0 1,14 -14z" />
+    <path android:strokeColor="#ffffff" android:strokeWidth="4.5" android:fillColor="#00000000"
+        android:pathData="M18,43 L46,43 L32,19 Z" />
+    <path android:fillColor="#ffffff"
+        android:pathData="M11,43a7,7 0,1 0,14 0a7,7 0,1 0,-14 0z M39,43a7,7 0,1 0,14 0a7,7 0,1 0,-14 0z M25,19a7,7 0,1 0,14 0a7,7 0,1 0,-14 0z" />
+</vector>

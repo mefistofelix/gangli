@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The notification icon: the icon's glyph alone (Android draws it from its alpha). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="48" android:viewportHeight="48">
+    <group android:translateX="-8" android:translateY="-8">
+        <path android:strokeColor="#ffffff" android:strokeWidth="4.5" android:fillColor="#00000000"
+            android:pathData="M18,43 L46,43 L32,19 Z" />
+        <path android:fillColor="#ffffff"
+            android:pathData="M11,43a7,7 0,1 0,14 0a7,7 0,1 0,-14 0z M39,43a7,7 0,1 0,14 0a7,7 0,1 0,-14 0z M25,19a7,7 0,1 0,14 0a7,7 0,1 0,-14 0z" />
+    </group>
+</vector>

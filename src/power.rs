@@ -341,9 +341,12 @@ mod imp {
 
 #[cfg(all(unix, not(target_os = "macos")))]
 mod imp {
+    #[cfg(not(target_os = "android"))]
     use std::sync::Mutex;
 
-    use anyhow::{Context, Result};
+    #[cfg(not(target_os = "android"))]
+    use anyhow::Context;
+    use anyhow::Result;
 
     use super::Power;
 
@@ -373,9 +376,20 @@ mod imp {
     /// logind's idle action counts from the last input, not from the inhibitor: nothing to do.
     pub fn nudge() {}
 
+    /// Android: the app's foreground service keeps the node running; sleep is the phone's own business.
+    #[cfg(target_os = "android")]
+    pub async fn hold(want: bool) -> Result<()> {
+        if want {
+            anyhow::bail!("keep awake is not available on Android");
+        }
+        Ok(())
+    }
+
     /// The logind inhibitor lives as long as this descriptor.
+    #[cfg(not(target_os = "android"))]
     static FD: Mutex<Option<zbus::zvariant::OwnedFd>> = Mutex::new(None);
 
+    #[cfg(not(target_os = "android"))]
     pub async fn hold(want: bool) -> Result<()> {
         if !want {
             FD.lock().unwrap().take();

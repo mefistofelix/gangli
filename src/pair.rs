@@ -41,6 +41,13 @@ pub fn network_url(public_code: &str, name: &str) -> String {
     format!("{}#net={}&name={}", wallet_url(), public_code, crate::ssh::url_encode(name))
 }
 
+/// The link that makes an Android device with the gangli app a node of this network: tapped (WhatsApp, a
+/// mail), the wallet page opens and hands the public code to the app (or the app opens it directly when it is
+/// set to open these links).
+pub fn join_url(public_code: &str, name: &str) -> String {
+    format!("{}#join={}&name={}", wallet_url(), public_code, crate::ssh::url_encode(name))
+}
+
 /// A network the phone sends: its public code and the name the phone knows it by (may be empty).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Offer {

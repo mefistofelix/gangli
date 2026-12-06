@@ -25,6 +25,8 @@ A network is a key: whoever has its private code owns it; its public code only l
 - Joining from your phone, no code to type: scan a network's QR on your computer once with the
   [gangli wallet](https://mefistofelix.github.io/gangli/) (a web page that keeps public codes only), then scan
   the QR a machine shows (*Pair with your phone*, or `gangli pair`), tick its networks, confirm on the machine.
+- Android phones and TVs as machines (the gangli app, mainly to reach the network they are on): send the app
+  and the network's Android link (*Codes → Copy the Android link*); tapped on the device, it joins.
 - Updates sent from the console to the machines.
 - Portable: everything it keeps is in `gangli.node` and `gangli.console` next to the binary.
 
@@ -32,7 +34,7 @@ A network is a key: whoever has its private code owns it; its public code only l
 
 Binaries are on the [releases](https://github.com/mefistofelix/gangli/releases) page:
 `gangli-windows-x86_64.exe`, `gangli-linux-x86_64`, `gangli-linux-aarch64` (static, no dependencies),
-`gangli-macos-universal`. They are not code-signed: Windows and macOS ask for a confirmation the first time.
+`gangli-macos-universal`, and the Android app `gangli-android.apk`. They are not code-signed: Windows and macOS ask for a confirmation the first time.
 
 Double click opens the window. From a terminal:
 

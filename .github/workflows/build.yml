@@ -48,6 +48,7 @@ jobs:
           - { os: linux, runner: ubuntu-latest }
           - { os: windows, runner: windows-latest }
           - { os: macos, runner: macos-latest }
+          - { os: android, runner: ubuntu-latest }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
@@ -61,9 +62,12 @@ jobs:
           restore-keys: gangli-${{ matrix.os }}-
       - name: build
         shell: bash
+        env:
+          ANDROID_KEYSTORE: ${{ matrix.os == 'android' && secrets.ANDROID_KEYSTORE || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ matrix.os == 'android' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
         run: bash scripts/ci-build.sh ${{ matrix.os }}
       - name: end-to-end test
-        if: inputs.test
+        if: inputs.test && matrix.os != 'android'
         shell: bash
         run: |
           bash scripts/ci-test.sh ${{ matrix.os }} 2>&1 | tee out/ci/test.log

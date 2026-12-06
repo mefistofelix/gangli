@@ -2148,7 +2148,10 @@ pub async fn handle(c: &Arc<Console>, op: IpcOp) -> Result<Value> {
                 let r: Result<String> = async {
                     let inv = c.state.lock().unwrap().networks.iter().flat_map(|n| n.nodes.iter()).find(|x| x.id == id).and_then(|x| x.inventory.clone());
                     let inv = inv.ok_or_else(|| anyhow!("not online"))?;
-                    let asset = crate::update::asset_for(&inv.platform, &inv.arch).ok_or_else(|| anyhow!("no release for {} {}", inv.platform, inv.arch))?;
+                    if inv.platform == "android" {
+                        bail!("an Android node is updated with a new gangli app (APK) installed on the device");
+                    }
+                    let asset =crate::update::asset_for(&inv.platform, &inv.arch).ok_or_else(|| anyhow!("no release for {} {}", inv.platform, inv.arch))?;
                     if let (Some(base), Some(sums)) = (&online, &sums) {
                         let sha256 = sums.iter().find(|(n, _)| n == asset).map(|(_, h)| h.clone()).ok_or_else(|| anyhow!("{asset} not in the release"))?;
                         let conn = ensure_live(c, &net, &id).await?;

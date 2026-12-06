@@ -65,6 +65,13 @@
     <div id="pair-msg"></div>
   </section>
 
+  <section class="card" id="join" hidden>
+    <h2 id="join-title"></h2>
+    <p class="weak" id="join-hint"></p>
+    <button class="big primary" id="join-open" hidden>Open in gangli</button>
+    <div id="join-msg"></div>
+  </section>
+
   <section class="card" id="saved" hidden>
     <h2 class="ok-title">✓ <span id="saved-name"></span> is saved on this phone</h2>
     <p class="weak" id="saved-next">Next, on the machine to add: gangli → This computer → <b>Pair with your phone</b>, then scan its QR with this phone's camera.</p>
@@ -293,6 +300,31 @@ function showPair(m) {
   box.append(send);
   update();
 }
+// A join link (`#join=<public code>&name=…`, sent to an Android phone or TV): the gangli app on this device
+// joins the network. The page only hands the code to the app (an intent, on the device); nothing is sent.
+const ANDROID_APP = "com.mefistofelix.gangli";
+function showJoin(code, name, missing) {
+  const p = parseCode(code);
+  $("join").hidden = false;
+  if (p.private) { $("join-title").textContent = "Not a join link"; say("join-msg", "err", PRIVATE_REFUSED); return; }
+  if (p.error) { $("join-title").textContent = "Not a join link"; say("join-msg", "err", p.error); return; }
+  const net = (name || "").trim() || "a gangli network";
+  $("join-title").textContent = `Join ${net} with this device`;
+  if (missing) {
+    $("join-hint").textContent = "The gangli app is not installed on this device. Install it first (ask who sent you the link for the app), then tap the link again.";
+    return;
+  }
+  if (!/Android/i.test(navigator.userAgent)) {
+    $("join-hint").textContent = "Open this link on the Android phone or TV that has the gangli app.";
+    return;
+  }
+  $("join-hint").textContent = `The gangli app opens and asks to join ${net}: this device becomes a machine of the network, reachable by its owner together with its local network.`;
+  const back = location.origin + location.pathname + `#join=${p.code}&name=${encodeURIComponent(net)}&missing=1`;
+  const intent = `intent://join?code=${p.code}&name=${encodeURIComponent(net)}#Intent;scheme=gangli;package=${ANDROID_APP};`
+    + `S.browser_fallback_url=${encodeURIComponent(back)};end`;
+  $("join-open").hidden = false;
+  $("join-open").onclick = () => { location.href = intent; };
+}
 // A network QR scanned: saved at once (a public code, harmless), with a way back.
 function saveFromLink(code, name) {
   const p = parseCode(code);
@@ -329,8 +361,9 @@ function route() {
     return;
   }
   // a new QR scanned in the same tab: start from a clean screen
-  $("saved").hidden = true; $("pair").hidden = true; say("msg", "", ""); say("pair-msg", "", ""); render();
-  if (h.has("net")) saveFromLink(h.get("net"), h.get("name"));
+  $("saved").hidden = true; $("pair").hidden = true; $("join").hidden = true; say("msg", "", ""); say("pair-msg", "", ""); say("join-msg", "", ""); render();
+  if (h.has("join")) showJoin(h.get("join"), h.get("name"), h.has("missing"));
+  else if (h.has("net")) saveFromLink(h.get("net"), h.get("name"));
   else if (h.has("pair")) showPair({ seed: h.get("pair"), name: h.get("name") || "" });
   else if (h.has("selftest")) selftest();
   // the fragment carries a one-use key: do not leave it in the address bar or the history

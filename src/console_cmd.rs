@@ -47,13 +47,19 @@ pub fn network_add(code: &str, name: Option<String>, json: bool) -> Result<()> {
 
 pub fn network_codes(name: &str, qr: bool, json: bool) -> Result<()> {
     let v = ipc::call(IpcOp::NetworkCodes { name: name.to_string() })?;
-    let url = crate::pair::network_url(v["public_code"].as_str().unwrap_or(""), v["network"].as_str().unwrap_or(name));
+    let (public, net) = (v["public_code"].as_str().unwrap_or(""), v["network"].as_str().unwrap_or(name));
+    let url = crate::pair::network_url(public, net);
+    let join = crate::pair::join_url(public, net);
     if json {
         let mut v = v;
         v["wallet_url"] = json!(url);
+        v["join_url"] = json!(join);
         print_json(&v);
     } else {
         print_codes(&v);
+        println!();
+        println!("Android link — send it to a phone or TV with the gangli app; tapped there, it joins this network:");
+        println!("  {join}");
     }
     if qr {
         // The public code only: a private code never goes into a QR (or a phone).
