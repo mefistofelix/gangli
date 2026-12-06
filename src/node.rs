@@ -42,8 +42,9 @@ pub fn run_blocking(stop: Arc<AtomicBool>) {
         }
     };
     rt.block_on(async {
-        // SIGTERM / SIGINT (service manager, Ctrl+C) stop the node cleanly.
-        #[cfg(unix)]
+        // SIGTERM / SIGINT (service manager, Ctrl+C) stop the node cleanly. Not in the Android app, whose
+        // process is the app's: it stops the node with the flag.
+        #[cfg(all(unix, not(target_os = "android")))]
         {
             let stop = stop.clone();
             tokio::spawn(async move {

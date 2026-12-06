@@ -52,8 +52,9 @@ macos)
   codesign --force -s - "$OUT/gangli-macos-universal"
   ;;
 android)
-  # The gangli app (android/): the node binary for arm64 and armv7 (Fire TVs run 32-bit), built with the
-  # runner's NDK, in an APK put together without Gradle (aapt2, javac, d8, zipalign, apksigner of the SDK).
+  # The gangli app (android/): gangli as a library (src/lib.rs + src/android.rs, loaded by the app) for arm64
+  # and armv7 (Fire TVs run 32-bit), built with the runner's NDK, in an APK put together without Gradle
+  # (aapt2, javac, d8, zipalign, apksigner of the SDK).
   SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"; NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
   BT="$(ls -d "$SDK"/build-tools/[0-9]* | sort -V | tail -1)"
   PLAT="$(ls -d "$SDK"/platforms/android-[0-9]* | grep -E "/android-[0-9.]+$" | sort -V | tail -1)"  # stable ones, no betas
@@ -66,9 +67,9 @@ android)
     IFS=: read -r RT ABI CC_PREFIX <<< "$T"
     U="$(echo "$RT" | tr 'a-z-' 'A-Z_')"; L="$(echo "$RT" | tr '-' '_')"
     export "CARGO_TARGET_${U}_LINKER=$TC/$CC_PREFIX$API-clang" "CC_$L=$TC/$CC_PREFIX$API-clang" "AR_$L=$TC/llvm-ar"
-    cargo build --release --target "$RT"
+    cargo rustc --release --lib --crate-type cdylib --target "$RT"
     mkdir -p "$W/apk/lib/$ABI"
-    cp "$CARGO_TARGET_DIR/$RT/release/gangli" "$W/apk/lib/$ABI/libgangli.so"
+    cp "$CARGO_TARGET_DIR/$RT/release/libgangli.so" "$W/apk/lib/$ABI/libgangli.so"
   done
   VC=$(( GANGLI_BUILD > 0 ? GANGLI_BUILD : 1 ))
   "$BT/aapt2" compile --dir android/res -o "$W/res.zip"

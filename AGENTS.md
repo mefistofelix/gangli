@@ -59,7 +59,8 @@ when a decision changes.
 ```
 Cargo.toml            single crate for now (bin `gangli`); split into a workspace when it grows
 build.rs              Windows: the gangli icon embedded in the executable (a .res written by hand)
-src/main.rs           CLI (clap) and dispatch
+src/lib.rs            CLI (clap) and dispatch: the whole of gangli is a library; src/main.rs only calls it
+src/android.rs        the Android app's entry points (JNI): the node in the app's process
 src/node.rs           node body (by hand or service): serves console sessions, knocks, pushes inventory
 src/node_cmd.rs       node-side commands (join, leave, status) on the service state
 src/console.rs        console (open or one-shot): live sessions, admission, sync, directory, IPC
@@ -88,8 +89,9 @@ src/gui/              the window: app.rs (egui pages, same everywhere), client.r
                       (Linux: X11 protocol, CPU renderer, D-Bus tray), term.rs (integrated terminal), autostart.rs (login item), icon.rs, png.rs
 web/index.html        the gangli wallet (GitHub Pages): public network codes on the phone, sends one to a machine;
                       Android join links (#join=…) hand the code to the gangli app
-android/              the Android app (node only): manifest, vector icons, Java (Main, NodeService, Boot, Node);
-                      runs the gangli binary shipped as lib/<abi>/libgangli.so; built by scripts/ci-build.sh android
+android/              the Android app (node only): manifest, vector icons, Java (Main, NodeService, Boot, Node,
+                      org.rustls.platformverifier: Android trust store for HTTPS);
+                      loads gangli as lib/<abi>/libgangli.so (src/android.rs); built by scripts/ci-build.sh android
 docs/ARCHITECTURE.md  design and decisions
 docs/API.md           the local API for programs and AI agents
 docs/RELAY.md         own iroh relay options for later (free VM, Cloudflare Tunnel, Workers)

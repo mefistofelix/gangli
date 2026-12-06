@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The gangli app: an Android phone or TV as a gangli node (docs/ARCHITECTURE.md, "Android"). The node is the
-     gangli binary itself (lib/<abi>/libgangli.so, run as a process); this app only starts it, keeps it running
+     gangli library itself (lib/<abi>/libgangli.so, src/android.rs), run in this app's process; the app keeps it running
      in a foreground service with its notification, and joins networks from a link or a pasted public code.
      Built without Gradle by scripts/ci-build.sh (aapt2, javac, d8, apksigner). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.mefistofelix.gangli">
@@ -24,7 +24,7 @@
         android:extractNativeLibs="true"
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
-        android:theme="@android:style/Theme.DeviceDefault">
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
         <activity android:name=".Main" android:exported="true" android:launchMode="singleTask">
             <intent-filter>

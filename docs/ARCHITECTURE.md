@@ -460,12 +460,18 @@ Names: the admitting console names nodes (slug of the hostname and, when someone
     relays. Fixed test vectors are shared by `pair.rs` and the wallet (`#selftest`).
   - `GANGLI_WALLET_URL` points the QR codes at another copy of the page (tests: a local server).
 - **Android: the gangli app** (`android/`, `gangli-android.apk`) **[decided 2026-12-06]**, a node only
-  (mainly: a hop into the LAN the phone or TV is on, section 8). The node is the gangli binary itself, built
-  for `aarch64-linux-android` and `armv7-linux-androideabi` (Fire TVs run 32-bit) and shipped in the APK as
-  `lib/<abi>/libgangli.so`, which the app runs as a process (`gangli node`, `--json status | join | leave`)
-  with `GANGLI_DATA_DIR` set to the app's private folder: `gangli.node` and `gangli.log` live there (only the
-  app can read them), not next to the binary (the APK's library folder is read-only). A few lines of Java,
-  no library, no Gradle (`scripts/ci-build.sh android`: aapt2, javac, d8, apksigner):
+  (mainly: a hop into the LAN the phone or TV is on, section 8). The node is gangli's own code: the crate is a
+  library (`src/lib.rs`; the desktop executable is `src/main.rs` calling it), built for `aarch64-linux-android`
+  and `armv7-linux-androideabi` (Fire TVs run 32-bit) as `lib/<abi>/libgangli.so`, which the app loads and
+  calls over JNI (`src/android.rs`: `init`, `startNode`, `stopNode`, `nativeCall` status / join / leave).
+  **In the app's process, not as a process of its own [decided 2026-12-06]**: Android's DNS servers and its
+  certificate store are only reachable through the Java VM (n0-dns-resolver and rustls-platform-verifier
+  abort without it: tried first). The JVM side that rustls-platform-verifier calls
+  (`org.rustls.platformverifier.CertificateVerifier`) is our own few lines over Android's trust manager, not
+  the project's prebuilt AAR. `GANGLI_DATA_DIR` is the app's private folder: `gangli.node` and `gangli.log`
+  live there (only the app can read them), not next to the library (the APK's folder is read-only). SFTP is
+  not there yet (it runs `gangli sftp-server` as a process). A few lines of Java, no library, no Gradle
+  (`scripts/ci-build.sh android`: aapt2, javac, d8, apksigner):
   - a **foreground service** (`specialUse`) runs the node while the device is in a network and restarts it
     if it stops; its **persistent notification** is what Android asks for to keep it running in the
     background, and also says the device is managed (the Android form of "nothing hidden"). It starts at boot

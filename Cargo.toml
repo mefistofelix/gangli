@@ -56,6 +56,13 @@ codegen-units = 1
 strip = true
 panic = "abort"
 
+# The Android app loads the library (src/android.rs): JNI, and the Java VM handed to the crates that need it
+# (n0-dns-resolver through ndk-context, rustls-platform-verifier); the versions already in the tree
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.22.4"
+ndk-context = "0.1.1"
+rustls-platform-verifier = "0.7.1"
+
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1.1.6", features = ["fs", "process", "pty", "termios"] }
 

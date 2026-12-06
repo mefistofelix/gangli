@@ -17,13 +17,7 @@ fn print_json(v: serde_json::Value) {
 
 /// Join every code (all checked first: nothing is joined if one is bad), then say what happens next.
 fn join_all(codes: &[String], json: bool) -> Result<()> {
-    for c in codes {
-        if let Ok(crate::code::Code::Private { .. }) = crate::code::decode(c) {
-            bail!("this is a private network code: it belongs in a console (`gangli network add`), never on a managed machine");
-        }
-        crate::code::decode(c)?;
-    }
-    let names: Vec<String> = codes.iter().map(|c| state::add_join(c)).collect::<Result<_>>()?;
+    let names = join_codes(codes)?;
     let list = names.join(", ");
     if json {
         print_json(json!({ "memberships": names }));
@@ -33,6 +27,18 @@ fn join_all(codes: &[String], json: bool) -> Result<()> {
         println!("joined ({list}); start the node with `gangli node` (or install it as a service: `gangli install`)");
     }
     Ok(())
+}
+
+/// Join every code (all checked first: nothing is joined if one is bad); the memberships' names. Also used
+/// by the Android app.
+pub(crate) fn join_codes(codes: &[String]) -> Result<Vec<String>> {
+    for c in codes {
+        if let Ok(crate::code::Code::Private { .. }) = crate::code::decode(c) {
+            bail!("this is a private network code: it belongs in a console (`gangli network add`), never on a managed machine");
+        }
+        crate::code::decode(c)?;
+    }
+    codes.iter().map(|c| state::add_join(c)).collect()
 }
 
 pub fn join(codes: &[String], json: bool) -> Result<()> {
@@ -98,14 +104,7 @@ pub fn run(code: Option<String>) -> Result<()> {
 
 pub fn leave(network: &str, json: bool) -> Result<()> {
     admin()?;
-    let removed = state::update(|st| {
-        let before = st.networks.len();
-        st.networks.retain(|n| n.name != network && !n.id.starts_with(network));
-        Ok(before - st.networks.len())
-    })?;
-    if removed == 0 {
-        bail!("this machine is not in a network named {network}");
-    }
+    leave_network(network)?;
     if json {
         print_json(json!({ "left": network }));
     } else {
@@ -114,11 +113,23 @@ pub fn leave(network: &str, json: bool) -> Result<()> {
     Ok(())
 }
 
-pub fn status(json: bool) -> Result<()> {
-    admin()?;
+/// Leave a network (by name or id prefix); also used by the Android app.
+pub(crate) fn leave_network(network: &str) -> Result<()> {
+    let removed = state::update(|st| {
+        let before = st.networks.len();
+        st.networks.retain(|n| n.name != network && !n.id.starts_with(network));
+        Ok(before - st.networks.len())
+    })?;
+    if removed == 0 {
+        bail!("this machine is not in a network named {network}");
+    }
+    Ok(())
+}
+
+/// What `status --json` prints; also what the Android app shows.
+pub(crate) fn status_value() -> Result<serde_json::Value> {
     let me = state::node_key()?.public();
     let st = state::load()?;
-    let t = crate::util::now();
     let mode = if crate::paths::service_installed() { "service" } else { "user" };
     // The running node (if any) says which consoles are connected now.
     let live = crate::ipc::node_status();
@@ -147,34 +158,44 @@ pub fn status(json: bool) -> Result<()> {
             })
         })
         .collect();
+    Ok(json!({
+        "version": crate::build_version(),
+        "node_id": me.to_string(),
+        "mode": mode,
+        "running": live.is_some(),
+        "networks": nets,
+    }))
+}
+
+pub fn status(json: bool) -> Result<()> {
+    admin()?;
+    let v = status_value()?;
     if json {
-        print_json(json!({
-            "version": crate::build_version(),
-            "node_id": me.to_string(),
-            "mode": mode,
-            "running": live.is_some(),
-            "networks": nets,
-        }));
+        print_json(v);
         return Ok(());
     }
+    let t = crate::util::now();
     println!("{}", crate::version_line());
-    println!("node id {me} ({mode} mode, {})", crate::paths::node_file().display());
-    println!("{}", if live.is_some() { "the node is running" } else { "the node is not running (`gangli node`, or `gangli install`)" });
+    println!("node id {} ({} mode, {})", v["node_id"].as_str().unwrap_or(""), v["mode"].as_str().unwrap_or(""), crate::paths::node_file().display());
+    println!("{}", if v["running"].as_bool() == Some(true) { "the node is running" } else { "the node is not running (`gangli node`, or `gangli install`)" });
+    let nets = v["networks"].as_array().cloned().unwrap_or_default();
     if nets.is_empty() {
         println!("not in any network: `gangli join <public code>`");
     }
-    for (m, v) in st.networks.iter().zip(&nets) {
-        let mut line = format!("{:<16} {}", m.name, v["state"].as_str().unwrap_or(""));
-        if let Some(n) = &m.node_name {
+    for m in &nets {
+        let admitted = m["state"].as_str() == Some("admitted");
+        let mut line = format!("{:<16} {}", m["name"].as_str().unwrap_or(""), m["state"].as_str().unwrap_or(""));
+        if let Some(n) = m["node_name"].as_str() {
             line += &format!(" as {n}");
         }
-        if m.joined > 0 {
-            line += &format!(", since {} ago, {} console(s)", human_ago(t.saturating_sub(m.joined)), m.consoles.len());
+        let joined = m["joined"].as_u64().unwrap_or(0);
+        if joined > 0 {
+            line += &format!(", since {} ago, {} console(s)", human_ago(t.saturating_sub(joined)), m["consoles"].as_u64().unwrap_or(0));
         }
-        if let (None, Some(e)) = (&m.cert, &m.last_error) {
+        if let (false, Some(e)) = (admitted, m["error"].as_str()) {
             line += &format!(" ({e})");
         }
-        let now_on: Vec<String> = v["connected"].as_array().map(|a| a.iter().map(|c| c["name"].as_str().unwrap_or("?").to_string()).collect()).unwrap_or_default();
+        let now_on: Vec<String> = m["connected"].as_array().map(|a| a.iter().map(|c| c["name"].as_str().unwrap_or("?").to_string()).collect()).unwrap_or_default();
         if !now_on.is_empty() {
             line += &format!("; connected now: {}", now_on.join(", "));
         }

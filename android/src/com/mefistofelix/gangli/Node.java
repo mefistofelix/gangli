@@ -3,60 +3,55 @@ package com.mefistofelix.gangli;
 import android.content.Context;
 import android.net.Uri;
 
-import java.io.ByteArrayOutputStream;
+import org.json.JSONObject;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** The gangli binary of this app (lib/<abi>/libgangli.so) and its files (the app's private folder). */
+/**
+ * gangli itself, as a library (lib/<abi>/libgangli.so; src/android.rs): the node runs in this app's process,
+ * where Android's DNS settings and certificate store are at hand. Its files (gangli.node, gangli.log) are in
+ * the app's private folder.
+ */
 final class Node {
     private Node() {}
 
-    static File exe(Context c) {
-        return new File(c.getApplicationInfo().nativeLibraryDir, "libgangli.so");
+    static {
+        System.loadLibrary("gangli");
     }
 
-    /** `gangli <args>` with its files in the app's private folder (gangli.node, gangli.log). */
-    static ProcessBuilder command(Context c, String... args) {
-        List<String> cmd = new ArrayList<>();
-        cmd.add(exe(c).getPath());
-        cmd.addAll(Arrays.asList(args));
-        ProcessBuilder pb = new ProcessBuilder(cmd);
-        Map<String, String> env = pb.environment();
-        String home = c.getFilesDir().getPath();
-        env.put("GANGLI_DATA_DIR", home);
-        env.put("HOME", home);
-        env.put("TMPDIR", c.getCacheDir().getPath());
-        env.put("SHELL", "/system/bin/sh");
-        pb.directory(c.getFilesDir());
-        return pb;
+    private static native String init(Context context, String dataDir);
+
+    static native void startNode();
+
+    static native void stopNode();
+
+    private static native String nativeCall(String op, String arg);
+
+    private static boolean ready;
+
+    /** Once per process, before anything else: the app's context and folder for gangli. */
+    static synchronized void setup(Context c) {
+        if (ready) return;
+        String err = init(c.getApplicationContext(), c.getFilesDir().getPath());
+        if (err != null) throw new IllegalStateException("gangli: " + err);
+        ready = true;
     }
 
-    /** A short command (`--json status`, `join`, `leave`): its output, or its error as the exception. */
-    static String run(Context c, String... args) throws Exception {
-        ProcessBuilder pb = command(c, args);
-        File err = new File(c.getCacheDir(), "command.err");
-        pb.redirectError(err);
-        Process p = pb.start();
-        p.getOutputStream().close();
-        String out = read(p.getInputStream());
-        int code = p.waitFor();
-        if (code != 0) {
-            String e = read(new FileInputStream(err)).trim();
-            throw new Exception(e.isEmpty() ? "gangli failed (" + code + ")" : e.replaceFirst("^gangli: ", ""));
-        }
-        return out;
+    /** `status`, `join <public code>`, `leave <network>`: the answer, or its error as the exception. */
+    static JSONObject call(Context c, String op, String arg) throws Exception {
+        setup(c);
+        JSONObject v = new JSONObject(nativeCall(op, arg == null ? "" : arg));
+        if (v.has("error")) throw new Exception(v.getString("error"));
+        return v;
     }
 
     static String read(InputStream in) throws java.io.IOException {
         try (InputStream i = in) {
-            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[8192];
             for (int n; (n = i.read(buf)) > 0; ) b.write(buf, 0, n);
             return b.toString("UTF-8");

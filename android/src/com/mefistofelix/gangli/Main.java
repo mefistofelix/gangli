@@ -96,6 +96,8 @@ public class Main extends Activity {
         footer.setTextIsSelectable(true);
         box.addView(footer);
         ScrollView sv = new ScrollView(this);
+        // below the status bar and above the navigation bar (Android 15+ draws apps edge to edge)
+        sv.setFitsSystemWindows(true);
         sv.addView(box);
         setContentView(sv);
         handle(getIntent());
@@ -165,7 +167,7 @@ public class Main extends Activity {
                         + "and run commands as the gangli app. You can leave the network here at any time.")
                 .setPositiveButton("Join", (dlg, w) -> bg.execute(() -> {
                     try {
-                        Node.run(this, "--json", "join", code);
+                        Node.call(this, "join", code);
                         ui.post(() -> {
                             toast("Joined: a console of the network admits this device when it is open");
                             NodeService.start(this);
@@ -188,7 +190,7 @@ public class Main extends Activity {
                 .setMessage("Its consoles can no longer reach this device.")
                 .setPositiveButton("Leave", (dlg, w) -> bg.execute(() -> {
                     try {
-                        Node.run(this, "--json", "leave", name);
+                        Node.call(this, "leave", name);
                         ui.post(() -> {
                             if (!Node.member(this)) NodeService.stop(this);
                             refresh();
@@ -248,7 +250,7 @@ public class Main extends Activity {
         bg.execute(() -> {
             JSONObject st;
             try {
-                st = new JSONObject(Node.run(this, "--json", "status"));
+                st = Node.call(this, "status", null);
             } catch (Exception e) {
                 st = null;
                 String msg = e.getMessage();
@@ -267,7 +269,7 @@ public class Main extends Activity {
         JSONArray list = st.optJSONArray("networks");
         int n = list == null ? 0 : list.length();
         if (n == 0) state.setText("Not in any network yet. Tap the join link you received, or paste it here.");
-        else if (NodeService.running) state.setText("Running: this device can be reached by the consoles of its network" + (n > 1 ? "s." : "."));
+        else if (st.optBoolean("running")) state.setText("Running: this device can be reached by the consoles of its network" + (n > 1 ? "s." : "."));
         else state.setText("Starting…");
         nets.removeAllViews();
         for (int i = 0; i < n; i++) {
