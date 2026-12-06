@@ -19,12 +19,14 @@ use serde_json::{json, Value};
 static NODE: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
 static READY: OnceLock<()> = OnceLock::new();
 
-fn init(env: &mut Env, context: JObject, data_dir: &str) -> jni::errors::Result<()> {
+fn init(env: &mut Env, context: JObject, data_dir: &str, device: &str) -> jni::errors::Result<()> {
     if READY.get().is_some() {
         return Ok(());
     }
-    // The node's files (gangli.node, gangli.log) in the app's private folder (paths.rs); its shell.
+    // The node's files (gangli.node, gangli.log) in the app's private folder (paths.rs); its shell; the
+    // device's name (inventory.rs: Android's host name is "localhost").
     unsafe {
+        std::env::set_var("GANGLI_DEVICE_NAME", device);
         std::env::set_var("GANGLI_DATA_DIR", data_dir);
         std::env::set_var("HOME", data_dir);
         std::env::set_var("SHELL", "/system/bin/sh");
@@ -75,18 +77,20 @@ fn call(op: &str, arg: &str) -> anyhow::Result<Value> {
     })
 }
 
-/// `static native String init(Context context, String dataDir)`: null, or why it failed.
+/// `static native String init(Context context, String dataDir, String deviceName)`: null, or why it failed.
 #[no_mangle]
 pub extern "system" fn Java_com_mefistofelix_gangli_Node_init<'caller>(
     mut unowned: EnvUnowned<'caller>,
     _class: JClass<'caller>,
     context: JObject<'caller>,
     data_dir: JString<'caller>,
+    device: JString<'caller>,
 ) -> JString<'caller> {
     unowned
         .with_env(|env| -> jni::errors::Result<JString<'caller>> {
             let dir = data_dir.try_to_string(env)?;
-            match init(env, context, &dir) {
+            let device = device.try_to_string(env)?;
+            match init(env, context, &dir, &device) {
                 Ok(()) => Ok(JString::null()),
                 Err(e) => env.new_string(format!("{e}")),
             }

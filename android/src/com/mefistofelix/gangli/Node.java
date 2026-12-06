@@ -23,7 +23,7 @@ final class Node {
         System.loadLibrary("gangli");
     }
 
-    private static native String init(Context context, String dataDir);
+    private static native String init(Context context, String dataDir, String deviceName);
 
     static native void startNode();
 
@@ -36,9 +36,24 @@ final class Node {
     /** Once per process, before anything else: the app's context and folder for gangli. */
     static synchronized void setup(Context c) {
         if (ready) return;
-        String err = init(c.getApplicationContext(), c.getFilesDir().getPath());
+        String err = init(c.getApplicationContext(), c.getFilesDir().getPath(), deviceName(c));
         if (err != null) throw new IllegalStateException("gangli: " + err);
         ready = true;
+    }
+
+    /** The device's name as its owner set it (Settings → About), else the maker and model. */
+    static String deviceName(Context c) {
+        String n = null;
+        try {
+            n = android.provider.Settings.Global.getString(c.getContentResolver(), "device_name");
+        } catch (Exception ignored) {
+            // not readable here
+        }
+        if (n == null || n.trim().isEmpty()) {
+            String maker = android.os.Build.MANUFACTURER, model = android.os.Build.MODEL;
+            n = model.toLowerCase().startsWith(maker.toLowerCase()) ? model : maker + " " + model;
+        }
+        return n.trim();
     }
 
     /** `status`, `join <public code>`, `leave <network>`: the answer, or its error as the exception. */

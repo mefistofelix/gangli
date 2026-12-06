@@ -202,6 +202,7 @@ async fn run(stop: Arc<AtomicBool>) -> Result<()> {
     let router = Router::builder(ep).accept(proto::ALPN, NodeHandler { sessions: sessions.clone() }).spawn();
     log_line(&format!("{} node running, id {me}", crate::version_line()));
     let status_task = status.map(|l| tokio::spawn(serve_status(l, sessions.clone(), me)));
+    *LIVE.lock().unwrap() = Some((sessions.clone(), me));
 
     let inflight: Arc<Mutex<HashSet<String>>> = Arc::default();
     // Networks to knock on, when, and whether to look the directory up if no known console answers.
@@ -282,11 +283,22 @@ async fn run(stop: Arc<AtomicBool>) -> Result<()> {
         tokio::time::sleep(Duration::from_secs(2)).await;
     }
     log_line("stopping");
+    *LIVE.lock().unwrap() = None;
     if let Some(t) = status_task {
         t.abort();
     }
     router.shutdown().await.ctx("shutdown")?;
     Ok(())
+}
+
+/// The node running in this process (its sessions and id), for [`live_status`].
+static LIVE: Mutex<Option<(Arc<Sessions>, PublicKey)>> = Mutex::new(None);
+
+/// What the status port answers, from the node running in this process (the Android app, which has no
+/// status port), if one runs here.
+pub(crate) fn live_status() -> Option<serde_json::Value> {
+    let live = LIVE.lock().unwrap().clone();
+    live.map(|(sessions, me)| status_json(&sessions, &me))
 }
 
 /// What the running node says about itself on `127.0.0.1` (for the GUI and `gangli status`, whoever runs the

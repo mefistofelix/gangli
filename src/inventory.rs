@@ -229,6 +229,12 @@ pub fn collect() -> Inventory {
     };
     (inv.on_ac, inv.battery) = crate::power::source();
     inv.awake = crate::power::held();
+    // Android's host name is "localhost": the app gives the device's name (Settings, else the model).
+    if cfg!(target_os = "android") {
+        if let Ok(n) = std::env::var("GANGLI_DEVICE_NAME") {
+            inv.hostname = n;
+        }
+    }
     if inv.hostname.is_empty() {
         inv.hostname = std::env::var("COMPUTERNAME")
             .or_else(|_| std::env::var("HOSTNAME"))

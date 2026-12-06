@@ -131,17 +131,18 @@ pub(crate) fn status_value() -> Result<serde_json::Value> {
     let me = state::node_key()?.public();
     let st = state::load()?;
     let mode = if crate::paths::service_installed() { "service" } else { "user" };
-    // The running node (if any) says which consoles are connected now.
-    let live = crate::ipc::node_status();
-    let connected = |id: &str| -> Vec<serde_json::Value> {
+    // The running node (here, as in the Android app, or another process on this computer) says which consoles
+    // are connected now.
+    let live = crate::node::live_status().or_else(crate::ipc::node_status);
+    let live_net = |id: &str| -> serde_json::Value {
         live.as_ref()
             .and_then(|v| v["networks"].as_array().cloned())
             .unwrap_or_default()
             .into_iter()
             .find(|n| n["id"].as_str() == Some(id))
-            .and_then(|n| n["connected"].as_array().cloned())
             .unwrap_or_default()
     };
+    let connected = |id: &str| -> Vec<serde_json::Value> { live_net(id)["connected"].as_array().cloned().unwrap_or_default() };
     let nets: Vec<_> = st
         .networks
         .iter()
@@ -153,6 +154,7 @@ pub(crate) fn status_value() -> Result<serde_json::Value> {
                 "node_name": m.node_name,
                 "consoles": m.consoles.len(),
                 "connected": connected(&m.id),
+                "last_connected": live_net(&m.id)["last_connected"],
                 "joined": m.joined,
                 "error": m.last_error,
             })

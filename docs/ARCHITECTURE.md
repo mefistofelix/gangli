@@ -475,7 +475,10 @@ Names: the admitting console names nodes (slug of the hostname and, when someone
   - a **foreground service** (`specialUse`) runs the node while the device is in a network and restarts it
     if it stops; its **persistent notification** is what Android asks for to keep it running in the
     background, and also says the device is managed (the Android form of "nothing hidden"). It starts at boot
-    and after an update of the app. Permissions: network, foreground service, notification, boot, and the
+    and after an update of the app, unless the user stopped the node in the app (it stays stopped until started
+    there). The app's screen shows whether the node runs (start / stop), each network (admitted as …, the
+    consoles connected now, read from the node in the same process) and what Android must still be asked for.
+    The device's name (Settings, else the model) is its host name: Android's own is "localhost". Permissions: network, foreground service, notification, boot, and the
     one-time request to run without battery restrictions (asked in the app, never required).
   - joining: the console's *Codes → Copy the Android link* (`gangli network codes` prints it too) gives
     `https://mefistofelix.github.io/gangli/#join=<public code>&name=…`, sent by the owner (WhatsApp, a mail).

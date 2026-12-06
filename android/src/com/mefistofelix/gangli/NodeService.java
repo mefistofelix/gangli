@@ -19,8 +19,20 @@ import android.os.IBinder;
 public class NodeService extends Service {
     private static final String CHANNEL = "node";
 
+    /** The node runs while the device is in a network, unless the user stopped it in the app. */
     static void start(Context c) {
-        if (Node.member(c)) c.startForegroundService(new Intent(c, NodeService.class));
+        if (Node.member(c) && !stopped(c)) c.startForegroundService(new Intent(c, NodeService.class));
+    }
+
+    /** Stopped by the user in the app: it stays stopped (at boot too) until started there again. */
+    static boolean stopped(Context c) {
+        return c.getSharedPreferences("gangli", MODE_PRIVATE).getBoolean("stopped", false);
+    }
+
+    static void setStopped(Context c, boolean stopped) {
+        c.getSharedPreferences("gangli", MODE_PRIVATE).edit().putBoolean("stopped", stopped).apply();
+        if (stopped) stop(c);
+        else start(c);
     }
 
     static void stop(Context c) {
