@@ -74,7 +74,8 @@ android)
   "$BT/aapt2" compile --dir android/res -o "$W/res.zip"
   "$BT/aapt2" link -o "$W/base.apk" -I "$PLAT/android.jar" --manifest android/AndroidManifest.xml -R "$W/res.zip" \
     --java "$W/gen" --min-sdk-version $API --target-sdk-version 35 --version-code $VC --version-name "0.0.$GANGLI_BUILD"
-  javac -source 8 -target 8 -nowarn -Xlint:-options -encoding UTF-8 -bootclasspath "$PLAT/android.jar" -d "$W/classes" \
+  # java.* from the JDK's own Java 8 (android.jar's has no LambdaMetafactory for javac), android.* from the SDK
+  javac --release 8 -nowarn -encoding UTF-8 -classpath "$PLAT/android.jar" -d "$W/classes" \
     $(find android/src "$W/gen" -name '*.java')
   "$BT/d8" --release --min-api $API --lib "$PLAT/android.jar" --output "$W/dex" $(find "$W/classes" -name '*.class')
   cp "$W/base.apk" "$W/unsigned.apk"
