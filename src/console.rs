@@ -10,7 +10,8 @@
 //! removed lists with the other consoles it finds there.
 //!
 //! Idle cost per online node: a ping every 25 s. Offline nodes are retried quickly right after a drop, then
-//! only every 5 minutes as a safety net (their own knock is what normally brings them back).
+//! only every 5 minutes as a safety net (their own knock is what normally brings them back). When this
+//! computer's network changes or it wakes up, all of them are retried at once.
 //!
 //! State: `gangli.console` next to the binary (TOML). The open console owns its local port: a second one
 //! cannot bind it, so there is no lock file.
@@ -47,6 +48,8 @@ const PING_EVERY: Duration = Duration::from_secs(25);
 const PONG_TIMEOUT_SECS: u64 = 70;
 const SWEEP_EVERY: Duration = Duration::from_secs(300);
 const RECENT: u64 = 600;
+/// After a change of this computer's network, offline nodes are retried quickly for this long.
+const AFTER_CHANGE: Duration = Duration::from_secs(120);
 const REPUBLISH_EVERY: Duration = Duration::from_secs(1800);
 const ONE_SHOT_WAIT: Duration = Duration::from_secs(6);
 
@@ -225,6 +228,8 @@ pub struct Console {
     dialing: Mutex<HashSet<String>>,
     /// Node id → (next attempt, backoff).
     retry: Mutex<HashMap<String, (Instant, Duration)>>,
+    /// When this computer's network last changed (or it woke up).
+    net_changed: Mutex<Option<Instant>>,
     /// Network id → directory as last read or published.
     published: Mutex<HashMap<String, Directory>>,
     started: Instant,
@@ -316,6 +321,7 @@ pub async fn start(open: bool) -> Result<Arc<Console>> {
         live: Mutex::default(),
         dialing: Mutex::default(),
         retry: Mutex::default(),
+        net_changed: Mutex::default(),
         published: Mutex::default(),
         started: Instant::now(),
         stop: Notify::new(),
@@ -334,6 +340,7 @@ pub async fn start(open: bool) -> Result<Arc<Console>> {
         sync_tunnels(&c);
         crate::ssh::start(c.clone()).await;
         tokio::spawn(manager(c.clone()));
+        tokio::spawn(watch_network(c.clone()));
         tokio::spawn(directory_loop(c.clone()));
         tokio::spawn(probe_loop(c.clone()));
         tokio::spawn(place_loop(c.clone()));
@@ -1224,7 +1231,38 @@ pub(crate) async fn ensure_live(c: &Arc<Console>, net: &str, node: &str) -> Resu
     c.live_conn(node).ok_or_else(|| anyhow!("machine offline"))
 }
 
-/// Opens sessions to nodes that have none: right away at start, quickly after a drop, rarely otherwise.
+/// How long to wait after a failed dial: 3 s doubling up to 60 s while `quick`, else the slow sweep.
+fn next_backoff(quick: bool, prev: Option<Duration>) -> Duration {
+    match (quick, prev) {
+        (true, Some(b)) => (b * 2).min(Duration::from_secs(60)),
+        (true, None) => Duration::from_secs(3),
+        (false, _) => SWEEP_EVERY,
+    }
+}
+
+/// This computer's network changed (Wi-Fi back, another network, a VPN) or it woke up: nodes that were
+/// unreachable may not be any more, so all the waits are dropped and `manager` dials them now. The events
+/// come from the OS; the monitor (the one iroh uses) also notices a jump of the clock, i.e. a wake-up.
+async fn watch_network(c: Arc<Console>) {
+    use iroh::Watcher;
+    let monitor = match netwatch::netmon::Monitor::new().await {
+        Ok(m) => m,
+        Err(e) => return clog(&format!("network changes not watched: {e}")),
+    };
+    let mut states = monitor.interface_state();
+    let mut old = states.get();
+    while let Ok(new) = states.updated().await {
+        if new.is_major_change(&old) || new.last_unsuspend != old.last_unsuspend {
+            *c.net_changed.lock().unwrap() = Some(Instant::now());
+            c.retry.lock().unwrap().clear();
+            clog("network changed or computer woken up: retrying the offline machines");
+        }
+        old = new;
+    }
+}
+
+/// Opens sessions to nodes that have none: right away at start or when the network changes, quickly after a
+/// drop, rarely otherwise.
 async fn manager(c: Arc<Console>) {
     loop {
         for (net, node, last_seen) in c.known_nodes() {
@@ -1235,17 +1273,15 @@ async fn manager(c: Arc<Console>) {
             if due.is_some_and(|(next, _)| Instant::now() < next) {
                 continue;
             }
-            let prev = due.map(|(_, b)| b);
             let c2 = c.clone();
             tokio::spawn(async move {
                 if dial(c2.clone(), net, node.clone()).await.is_err() {
-                    let recent = now().saturating_sub(last_seen) < RECENT;
-                    let backoff = match (recent, prev) {
-                        (true, Some(b)) => (b * 2).min(Duration::from_secs(60)),
-                        (true, None) => Duration::from_secs(3),
-                        (false, _) => SWEEP_EVERY,
-                    };
-                    c2.retry.lock().unwrap().insert(node, (Instant::now() + backoff, backoff));
+                    let changed = c2.net_changed.lock().unwrap().is_some_and(|t| t.elapsed() < AFTER_CHANGE);
+                    let quick = changed || now().saturating_sub(last_seen) < RECENT;
+                    let mut retry = c2.retry.lock().unwrap();
+                    // Read now, not before dialing: a network change in the meantime starts over.
+                    let backoff = next_backoff(quick, retry.get(&node).map(|(_, b)| *b));
+                    retry.insert(node, (Instant::now() + backoff, backoff));
                 }
             });
         }
@@ -2338,4 +2374,19 @@ pub(crate) async fn open_resumable(c: &Arc<Console>, net: &str, node: &str, inne
     });
     let (app, _attach, _task) = resume::start(Transport { send: Box::new(send), recv: Box::new(recv), peer_received: 0 }, grace, Some(rc));
     Ok((app, resp))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backoff_after_a_failed_dial() {
+        let s = Duration::from_secs;
+        assert_eq!(next_backoff(true, None), s(3));
+        assert_eq!(next_backoff(true, Some(s(3))), s(6));
+        assert_eq!(next_backoff(true, Some(s(48))), s(60));
+        assert_eq!(next_backoff(false, None), SWEEP_EVERY);
+        assert_eq!(next_backoff(false, Some(s(3))), SWEEP_EVERY);
+    }
 }

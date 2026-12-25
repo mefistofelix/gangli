@@ -159,7 +159,9 @@ CLI names: node side `node`, `install`, `uninstall`, `join`, `leave`, `status`; 
   after a drop (3 s, doubling up to 60 s for 10 minutes). The node **knocks** on its consoles when it
   starts, when its LAN addresses change, and 5 s after a session drops: a machine that comes online
   appears at once. Offline nodes are retried by the console only every 5 minutes as a safety net; those
-  attempts never reach the node (it is off).
+  attempts never reach the node (it is off). When the **console's own network changes or its computer wakes
+  up** (events of the OS, through iroh's network monitor) it retries all of them at once, quickly for 2
+  minutes **[decided 2026-12-25]**: otherwise a laptop just woken showed machines offline for up to 5 minutes.
 - **Idle cost**: per online node a 50-byte ping every 25 s. Inventory is **never published anywhere**: a
   console asks a node for it over their authenticated session (the node pushes its stable part — OS, IPs,
   users, disks, memory size, version — when it changes, and the changing values, free memory / disk / uptime,

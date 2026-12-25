@@ -1778,6 +1778,7 @@ dependencies = [
  "egui",
  "iroh",
  "ksni",
+ "netwatch",
  "pkarr",
  "russh",
  "rustix 1.1.6",
